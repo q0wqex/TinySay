@@ -1,0 +1,1004 @@
+import {
+    Palette,
+    DarkButton,
+    SegmentedToggle2,
+    DarkCheck,
+    DarkComboButton,
+    ThinProgressBar,
+    Separator,
+    BrandGlyph,
+    OverlayPreviewBadge,
+} from "theme.slint";
+
+export struct PackItem {
+    index: int,
+    name: string,
+    codes: string,
+    size-text: string,
+    installed: bool,
+}
+
+export struct ComboOption {
+    label: string,
+    selected: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "TinySay";
+    no-frame: true;
+    background: transparent;
+
+    // Window sizing
+    width: 520px;
+    height: root.window-height;
+    in property <length> window-height: 452px;
+
+    // View & status
+    in property <bool> show-packs: false;
+    in property <bool> show-setup: false;
+    in property <int> ui-lang-index: 0; // 0 = RU, 1 = EN
+    // 0 = no models, 1 = loading, 2 = ready, 3 = listening, 4 = processing, 5 = error
+    in property <int> status-kind: 1;
+    in property <string> status-label: "Загрузка...";
+    in property <string> error-text: "";
+    in property <string> hotkey-warning: "";
+
+    // Localized strings
+    in property <string> s-app-title: "TinySay";
+    in property <string> s-section-dictation: "ДИКТОВКА";
+    in property <string> s-label-hotkey: "Хоткей";
+    in property <string> s-hotkey-record: "Назначить";
+    in property <string> s-hotkey-recording: "Нажмите клавишу…";
+    in property <string> s-hotkey-cancel: "× Esc";
+    in property <string> s-label-mode: "Режим";
+    in property <string> s-mode-toggle: "Toggle";
+    in property <string> s-mode-hold: "Hold";
+    in property <string> s-label-lang: "Язык";
+    in property <string> s-packs-btn: "Паки [1] ›";
+
+    in property <string> s-section-indicator: "ИНДИКАТОР И ВВОД";
+    in property <string> s-label-mic: "Микрофон";
+    in property <string> s-mic-refresh: "Обновить";
+    in property <string> s-label-overlay: "Индикатор";
+    in property <string> s-overlay-droplet: "Капелька";
+    in property <string> s-overlay-bar: "Полоса";
+    in property <string> s-label-options: "Опции";
+    in property <string> s-chk-auto-paste: "Автовставка (Ctrl+V)";
+    in property <string> s-chk-auto-paragraphs: "Автоабзацы (TinyPar)";
+    in property <string> s-chk-auto-start: "Автозагрузка";
+
+    in property <string> s-preview-label: "Превью индикатора:";
+    in property <string> s-preview-hint: "Отображается поверх окон";
+
+    in property <string> s-models-title: "МОДЕЛИ";
+    in property <string> s-models-spec: "EN/RU/UK · ~38 MB";
+    in property <string> s-models-download: "Скачать";
+    in property <string> s-models-more-langs: "Паки ›";
+    in property <string> s-models-cancel: "× Отмена";
+    in property <string> s-models-import: "Импорт…";
+
+    in property <string> s-packs-title: "Языковые паки";
+    in property <string> s-packs-back: "‹ Назад";
+    in property <string> s-packs-search: "Поиск языка или кода…";
+    in property <string> s-packs-download-all: "Скачать все";
+    in property <string> s-packs-download-one: "Скачать";
+    in property <string> s-packs-delete: "× Удалить";
+    in property <string> s-packs-count: "1/38";
+    in property <bool> all-packs-installed: false;
+
+    // State
+    in property <bool> recording-hotkey: false;
+    in property <[string]> hotkey-badges: ["F8"];
+    in property <int> hotkey-mode-index: 0; // 0 = toggle, 1 = hold
+    in property <string> current-lang-text: "Авто";
+    in property <string> current-mic-text: "По умолчанию";
+    in property <int> overlay-mode-index: 0; // 0 = droplet, 1 = bar
+    in property <bool> auto-paste: true;
+    in property <bool> auto-paragraphs: true;
+    in property <bool> auto-start: false;
+
+    // Download & notices
+    in property <bool> downloading: false;
+    in property <bool> has-download-ui: false;
+    in property <string> dl-left-text: "";
+    in property <string> dl-pct-text: "0%";
+    in property <string> dl-detail-text: "";
+    in property <float> dl-progress: 0.0;
+    in property <bool> has-models-notice: false;
+    in property <string> models-notice: "";
+    in property <bool> models-notice-err: false;
+
+    // Models & popups
+    in-out property <string> pack-search: "";
+    in property <[PackItem]> packs-model: [];
+    in property <[ComboOption]> lang-options: [];
+    in property <[ComboOption]> mic-options: [];
+    // 0 = none, 1 = lang, 2 = mic
+    in-out property <int> open-popup: 0;
+
+    // Callbacks
+    callback drag-window();
+    callback minimize-window();
+    callback close-window();
+    callback ui-lang-changed(int);
+    callback hotkey-record-clicked();
+    callback hotkey-cancel-clicked();
+    callback hotkey-mode-changed(int);
+    callback lang-selected(int);
+    callback mic-selected(int);
+    callback mic-refresh-clicked();
+    callback overlay-mode-changed(int);
+    callback auto-paste-toggled(bool);
+    callback auto-paragraphs-toggled(bool);
+    callback auto-start-toggled(bool);
+    callback open-packs-clicked();
+    callback packs-back-clicked();
+    callback pack-search-changed(string);
+    callback download-default-clicked();
+    callback download-all-clicked();
+    callback download-pack-clicked(int);
+    callback delete-pack-clicked(int);
+    callback cancel-download-clicked();
+    callback import-models-clicked();
+
+    property <color> status-dot-color:
+        root.status-kind == 0 ? Palette.status-warn :
+        root.status-kind == 1 ? Palette.accent :
+        root.status-kind == 2 ? Palette.status-ok :
+        root.status-kind == 3 ? Palette.accent :
+        root.status-kind == 4 ? Palette.status-warn :
+        Palette.status-err;
+
+    property <color> status-text-color:
+        root.status-kind == 0 ? Palette.status-warn :
+        root.status-kind == 3 ? Palette.text-primary :
+        root.status-kind == 4 ? Palette.status-warn :
+        root.status-kind == 5 ? Palette.status-err :
+        Palette.text-secondary;
+
+    frame := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 8px;
+        background: Palette.bg-window;
+        border-width: 1px;
+        border-color: Palette.border-window;
+        clip: true;
+
+        // Titlebar
+        titlebar := Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: 43px;
+            background: Palette.bg-bar;
+            border-top-left-radius: 7px;
+            border-top-right-radius: 7px;
+
+            // Drag area beneath buttons
+            TouchArea {
+                moved => {
+                    if (self.pressed) {
+                        root.drag-window();
+                    }
+                }
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                        root.drag-window();
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 8px;
+
+                BrandGlyph {
+                    y: (parent.height - self.height) / 2;
+                }
+
+                Text {
+                    text: root.s-app-title;
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    color: Palette.text-bright;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { width: 4px; background: transparent; }
+
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3.5px;
+                    background: root.status-dot-color;
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.status-label;
+                    font-size: 13px;
+                    color: root.status-text-color;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                SegmentedToggle2 {
+                    width: 74px;
+                    seg-height: 24px;
+                    y: (parent.height - self.height) / 2;
+                    label-a: "RU";
+                    label-b: "EN";
+                    active-index: root.ui-lang-index;
+                    changed(i) => { root.ui-lang-changed(i); }
+                }
+
+                Rectangle { width: 4px; background: transparent; }
+
+                // Window controls: — □ ×
+                HorizontalLayout {
+                    spacing: 2px;
+                    y: (parent.height - 26px) / 2;
+                    height: 26px;
+
+                    Rectangle {
+                        width: 30px;
+                        height: 26px;
+                        border-radius: 4px;
+                        background: min-ta.has-hover ? Palette.bg-hover : transparent;
+                        Rectangle { x: 10px; y: 12.5px; width: 10px; height: 1.2px; background: Palette.ctrl-icon; }
+                        min-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.minimize-window(); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 30px;
+                        height: 26px;
+                        background: transparent;
+                        Rectangle { x: 10.5px; y: 8.5px; width: 9px; height: 9px; border-width: 1px; border-color: Palette.text-muted; background: transparent; }
+                    }
+
+                    Rectangle {
+                        width: 30px;
+                        height: 26px;
+                        border-radius: 4px;
+                        background: close-ta.has-hover ? Palette.close-hover-bg : transparent;
+                        Path {
+                            x: 10.5px;
+                            y: 8.5px;
+                            width: 9px;
+                            height: 9px;
+                            commands: "M 0 0 L 9 9 M 9 0 L 0 9";
+                            stroke: close-ta.has-hover ? Palette.close-hover-fg : Palette.ctrl-icon;
+                            stroke-width: 1.2px;
+                            viewbox-x: 0;
+                            viewbox-y: 0;
+                            viewbox-width: 9;
+                            viewbox-height: 9;
+                        }
+                        close-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close-window(); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: Palette.border;
+            }
+        }
+
+        // Home View
+        if !root.show-packs : VerticalLayout {
+            x: 18px;
+            y: 56px;
+            width: parent.width - 36px;
+            height: parent.height - 56px - 40px - 8px;
+            spacing: 10px;
+            alignment: start;
+
+            // Optional setup / download block
+            if root.show-setup : VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.s-models-title;
+                        font-size: 11px;
+                        color: Palette.text-secondary;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.s-models-spec;
+                        font-size: 11px;
+                        color: Palette.text-secondary;
+                        vertical-alignment: center;
+                    }
+                }
+                if root.has-download-ui : VerticalLayout {
+                    spacing: 4px;
+                    HorizontalLayout {
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.dl-left-text;
+                            font-size: 11.5px;
+                            color: Palette.text-primary;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.dl-pct-text;
+                            font-size: 11.5px;
+                            color: Palette.accent;
+                        }
+                    }
+                    ThinProgressBar { progress: root.dl-progress; }
+                    Text {
+                        text: root.dl-detail-text;
+                        font-size: 11px;
+                        color: Palette.text-secondary;
+                        overflow: elide;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    if root.downloading : DarkButton {
+                        text: root.s-models-cancel;
+                        danger: true;
+                        clicked => { root.cancel-download-clicked(); }
+                    }
+                    if !root.downloading : DarkButton {
+                        text: root.s-models-download;
+                        primary: true;
+                        clicked => { root.download-default-clicked(); }
+                    }
+                    if !root.downloading : DarkButton {
+                        text: root.s-models-more-langs;
+                        clicked => { root.open-packs-clicked(); }
+                    }
+                    if !root.downloading : DarkButton {
+                        text: root.s-models-import;
+                        clicked => { root.import-models-clicked(); }
+                    }
+                }
+                if root.has-models-notice : Text {
+                    text: root.models-notice;
+                    font-size: 11.5px;
+                    color: root.models-notice-err ? Palette.status-err : Palette.status-ok;
+                    overflow: elide;
+                }
+                Separator {}
+            }
+
+            // Section 1: Dictation
+            Text {
+                text: root.s-section-dictation;
+                font-size: 11px;
+                color: Palette.text-secondary;
+            }
+
+            // Hotkey row
+            HorizontalLayout {
+                height: 26px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-hotkey;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    if root.recording-hotkey : Rectangle {
+                        width: 8px;
+                        height: 26px;
+                        background: transparent;
+                        Rectangle {
+                            x: 0px;
+                            y: 9.5px;
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: Palette.status-warn;
+                        }
+                    }
+                    if root.recording-hotkey : Text {
+                        text: root.s-hotkey-recording;
+                        font-size: 13px;
+                        color: Palette.status-warn;
+                        vertical-alignment: center;
+                    }
+                    if root.recording-hotkey : DarkButton {
+                        text: root.s-hotkey-cancel;
+                        font-size: 11.5px;
+                        h-pad: 8px;
+                        clicked => { root.hotkey-cancel-clicked(); }
+                    }
+                    if !root.recording-hotkey : HorizontalLayout {
+                        spacing: 5px;
+                        alignment: start;
+                        for badge[i] in root.hotkey-badges : HorizontalLayout {
+                            spacing: 5px;
+                            if i > 0 : Text {
+                                text: "+";
+                                font-size: 12px;
+                                color: Palette.text-muted;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                height: 26px;
+                                min-width: 34px;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Palette.border-control;
+                                background: Palette.bg-surface;
+                                HorizontalLayout {
+                                    padding-left: 9px;
+                                    padding-right: 9px;
+                                    Text {
+                                        text: badge;
+                                        font-size: 12px;
+                                        color: Palette.text-primary;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { width: 3px; background: transparent; }
+                        DarkButton {
+                            text: root.s-hotkey-record;
+                            clicked => { root.hotkey-record-clicked(); }
+                        }
+                    }
+                }
+            }
+
+            // Mode row
+            HorizontalLayout {
+                height: 26px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-mode;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                SegmentedToggle2 {
+                    width: 188px;
+                    label-a: root.s-mode-toggle;
+                    label-b: root.s-mode-hold;
+                    active-index: root.hotkey-mode-index;
+                    changed(i) => { root.hotkey-mode-changed(i); }
+                }
+            }
+
+            // Language row
+            HorizontalLayout {
+                height: 26px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-lang;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    DarkComboButton {
+                        width: 160px;
+                        text: root.current-lang-text;
+                        open: root.open-popup == 1;
+                        clicked => {
+                            root.open-popup = root.open-popup == 1 ? 0 : 1;
+                        }
+                    }
+                    DarkButton {
+                        text: root.s-packs-btn;
+                        clicked => {
+                            root.open-popup = 0;
+                            root.open-packs-clicked();
+                        }
+                    }
+                }
+            }
+
+            if root.hotkey-warning != "" : Text {
+                text: root.hotkey-warning;
+                font-size: 11.5px;
+                color: Palette.status-warn;
+                overflow: elide;
+            }
+
+            Rectangle { height: 2px; background: transparent; }
+            Separator {}
+            Rectangle { height: 2px; background: transparent; }
+
+            // Section 2: Indicator & Input
+            Text {
+                text: root.s-section-indicator;
+                font-size: 11px;
+                color: Palette.text-secondary;
+            }
+
+            // Microphone row
+            HorizontalLayout {
+                height: 26px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-mic;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    horizontal-stretch: 1;
+                    DarkComboButton {
+                        horizontal-stretch: 1;
+                        text: root.current-mic-text;
+                        open: root.open-popup == 2;
+                        clicked => {
+                            root.open-popup = root.open-popup == 2 ? 0 : 2;
+                        }
+                    }
+                    DarkButton {
+                        text: root.s-mic-refresh;
+                        clicked => { root.mic-refresh-clicked(); }
+                    }
+                }
+            }
+
+            // Overlay row
+            HorizontalLayout {
+                height: 26px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-overlay;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                SegmentedToggle2 {
+                    width: 188px;
+                    label-a: root.s-overlay-droplet;
+                    label-b: root.s-overlay-bar;
+                    active-index: root.overlay-mode-index;
+                    changed(i) => { root.overlay-mode-changed(i); }
+                }
+            }
+
+            // Options checkboxes
+            HorizontalLayout {
+                height: 22px;
+                spacing: 12px;
+                Text {
+                    width: 96px;
+                    text: root.s-label-options;
+                    font-size: 13px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                DarkCheck {
+                    horizontal-stretch: 1;
+                    text: root.s-chk-auto-paste;
+                    checked: root.auto-paste;
+                    toggled(v) => { root.auto-paste-toggled(v); }
+                }
+            }
+            HorizontalLayout {
+                height: 22px;
+                spacing: 12px;
+                Rectangle { width: 96px; background: transparent; }
+                DarkCheck {
+                    horizontal-stretch: 1;
+                    text: root.s-chk-auto-paragraphs;
+                    checked: root.auto-paragraphs;
+                    toggled(v) => { root.auto-paragraphs-toggled(v); }
+                }
+            }
+            HorizontalLayout {
+                height: 22px;
+                spacing: 12px;
+                Rectangle { width: 96px; background: transparent; }
+                DarkCheck {
+                    horizontal-stretch: 1;
+                    text: root.s-chk-auto-start;
+                    checked: root.auto-start;
+                    toggled(v) => { root.auto-start-toggled(v); }
+                }
+            }
+
+            if root.error-text != "" : VerticalLayout {
+                spacing: 6px;
+                Separator {}
+                Text {
+                    text: "× " + root.error-text;
+                    font-size: 11.5px;
+                    color: Palette.status-err;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // Packs View
+        if root.show-packs : VerticalLayout {
+            x: 18px;
+            y: 56px;
+            width: parent.width - 36px;
+            height: parent.height - 64px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                height: 26px;
+                spacing: 10px;
+                DarkButton {
+                    text: root.s-packs-back;
+                    clicked => { root.packs-back-clicked(); }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.s-packs-title;
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    color: Palette.text-bright;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.s-packs-count;
+                    font-size: 12px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+            }
+
+            Separator {}
+
+            HorizontalLayout {
+                height: 26px;
+                spacing: 8px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: search-input.has-focus ? Palette.accent : Palette.border-control;
+                    background: Palette.bg-surface;
+
+                    if root.pack-search == "" : Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: root.s-packs-search;
+                        font-size: 13px;
+                        color: Palette.text-muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    search-input := TextInput {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text <=> root.pack-search;
+                        font-size: 13px;
+                        color: Palette.text-primary;
+                        selection-background-color: Palette.bg-segment-active;
+                        selection-foreground-color: Palette.text-bright;
+                        vertical-alignment: center;
+                        single-line: true;
+                        edited => { root.pack-search-changed(self.text); }
+                    }
+                }
+
+                if root.downloading : DarkButton {
+                    text: root.s-models-cancel;
+                    danger: true;
+                    clicked => { root.cancel-download-clicked(); }
+                }
+                if !root.downloading : DarkButton {
+                    text: root.s-packs-download-all;
+                    primary: true;
+                    enabled: !root.all-packs-installed;
+                    clicked => { root.download-all-clicked(); }
+                }
+                DarkButton {
+                    text: root.s-models-import;
+                    clicked => { root.import-models-clicked(); }
+                }
+            }
+
+            if root.has-download-ui : VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.dl-left-text;
+                        font-size: 11.5px;
+                        color: Palette.text-primary;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.dl-pct-text;
+                        font-size: 11.5px;
+                        color: Palette.accent;
+                    }
+                }
+                ThinProgressBar { progress: root.dl-progress; }
+                Text {
+                    text: root.dl-detail-text;
+                    font-size: 11px;
+                    color: Palette.text-secondary;
+                    overflow: elide;
+                }
+            }
+
+            if root.has-models-notice : Text {
+                text: root.models-notice;
+                font-size: 11.5px;
+                color: root.models-notice-err ? Palette.status-err : Palette.status-ok;
+                overflow: elide;
+            }
+
+            Separator {}
+
+            // Scrollable pack rows
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                background: transparent;
+
+                flick := Flickable {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width - 8px;
+                    height: parent.height;
+                    content-height: root.packs-model.length * 42px;
+
+                    VerticalLayout {
+                        width: flick.width;
+                        for pack in root.packs-model : Rectangle {
+                            height: 42px;
+                            background: transparent;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 1px;
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        alignment: start;
+                                        if pack.installed : Text {
+                                            text: "✓";
+                                            font-size: 11.5px;
+                                            color: Palette.status-ok;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            text: pack.name;
+                                            font-size: 13px;
+                                            color: Palette.text-primary;
+                                            overflow: elide;
+                                        }
+                                    }
+                                    Text {
+                                        text: pack.codes;
+                                        font-size: 11px;
+                                        color: Palette.text-secondary;
+                                        overflow: elide;
+                                    }
+                                }
+                                Text {
+                                    width: 56px;
+                                    text: pack.size-text;
+                                    font-size: 11px;
+                                    color: Palette.text-secondary;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                                DarkButton {
+                                    width: 82px;
+                                    y: (parent.height - self.height) / 2;
+                                    text: pack.installed ? root.s-packs-delete : root.s-packs-download-one;
+                                    danger: pack.installed;
+                                    enabled: !root.downloading;
+                                    clicked => {
+                                        if (pack.installed) {
+                                            root.delete-pack-clicked(pack.index);
+                                        } else {
+                                            root.download-pack-clicked(pack.index);
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                width: parent.width;
+                                background: Palette.border;
+                            }
+                        }
+                    }
+                }
+
+                // Thin scrollbar thumb
+                if flick.content-height > flick.height : Rectangle {
+                    x: parent.width - 4px;
+                    y: 0px;
+                    width: 4px;
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: Palette.bg-track;
+
+                    Rectangle {
+                        width: 4px;
+                        border-radius: 2px;
+                        background: Palette.border-strong;
+                        height: Math.max(24px, flick.height * (flick.height / flick.content-height));
+                        y: (-flick.content-y / Math.max(1px, flick.content-height - flick.height)) * (parent.height - self.height);
+                    }
+                }
+            }
+        }
+
+        // Footer (Home view only)
+        if !root.show-packs : Rectangle {
+            x: 1px;
+            y: parent.height - 40px;
+            width: parent.width - 2px;
+            height: 39px;
+            background: Palette.bg-bar;
+            border-bottom-left-radius: 7px;
+            border-bottom-right-radius: 7px;
+
+            Rectangle { y: 0px; height: 1px; width: parent.width; background: Palette.border; }
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 8px;
+                alignment: start;
+
+                Text {
+                    text: root.s-preview-label;
+                    font-size: 12px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                }
+                OverlayPreviewBadge {
+                    mode: root.overlay-mode-index;
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: root.s-preview-hint;
+                    font-size: 12px;
+                    color: Palette.text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // Dropdown click-outside catcher
+        if root.open-popup != 0 : TouchArea {
+            x: 0px;
+            y: 44px;
+            width: parent.width;
+            height: parent.height - 44px;
+            clicked => { root.open-popup = 0; }
+        }
+
+        // Language dropdown popup
+        if root.open-popup == 1 : Rectangle {
+            x: 126px;
+            y: root.show-setup ? 268px : 182px;
+            width: 200px;
+            height: Math.min(200px, root.lang-options.length * 26px + 8px);
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Palette.border-strong;
+            background: Palette.bg-surface;
+            clip: true;
+
+            Flickable {
+                x: 2px;
+                y: 4px;
+                width: parent.width - 4px;
+                height: parent.height - 8px;
+                content-height: root.lang-options.length * 26px;
+
+                VerticalLayout {
+                    width: parent.width;
+                    for opt[i] in root.lang-options : Rectangle {
+                        height: 26px;
+                        border-radius: 4px;
+                        background: opt.selected ? Palette.bg-segment-active : (opt-ta.has-hover ? Palette.bg-hover : transparent);
+                        Text {
+                            x: 10px;
+                            width: parent.width - 18px;
+                            height: parent.height;
+                            text: opt.label;
+                            font-size: 13px;
+                            color: opt.selected ? Palette.text-bright : Palette.text-primary;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        opt-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.open-popup = 0;
+                                root.lang-selected(i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Microphone dropdown popup
+        if root.open-popup == 2 : Rectangle {
+            x: 126px;
+            y: root.show-setup ? 344px : 262px;
+            width: 300px;
+            height: Math.min(180px, root.mic-options.length * 26px + 8px);
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Palette.border-strong;
+            background: Palette.bg-surface;
+            clip: true;
+
+            Flickable {
+                x: 2px;
+                y: 4px;
+                width: parent.width - 4px;
+                height: parent.height - 8px;
+                content-height: root.mic-options.length * 26px;
+
+                VerticalLayout {
+                    width: parent.width;
+                    for opt[i] in root.mic-options : Rectangle {
+                        height: 26px;
+                        border-radius: 4px;
+                        background: opt.selected ? Palette.bg-segment-active : (mic-ta.has-hover ? Palette.bg-hover : transparent);
+                        Text {
+                            x: 10px;
+                            width: parent.width - 18px;
+                            height: parent.height;
+                            text: opt.label;
+                            font-size: 13px;
+                            color: opt.selected ? Palette.text-bright : Palette.text-primary;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        mic-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.open-popup = 0;
+                                root.mic-selected(i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,344 @@
+export global Palette {
+    out property <color> bg-window: #131416;
+    out property <color> bg-bar: #191a1d;
+    out property <color> bg-surface: #1a1b1f;
+    out property <color> bg-track: #16171a;
+    out property <color> bg-segment-active: #3b3e47;
+    out property <color> bg-hover: #25272d;
+    out property <color> bg-active: #2f323a;
+
+    out property <color> border: #27292e;
+    out property <color> border-window: #2e3037;
+    out property <color> border-control: #34373f;
+    out property <color> border-strong: #4a4e58;
+
+    out property <color> text-primary: #e8eaef;
+    out property <color> text-bright: #f2f4f8;
+    out property <color> text-secondary: #8c919c;
+    out property <color> text-muted: #565a64;
+
+    out property <color> primary-fill: #e4e6eb;
+    out property <color> primary-hover: #f4f6fa;
+    out property <color> primary-active: #cdd1d9;
+    out property <color> text-on-primary: #111315;
+
+    out property <color> accent: #4c9aff;
+    out property <color> status-ok: #3fb978;
+    out property <color> status-warn: #d99b26;
+    out property <color> status-err: #dc5b5b;
+
+    out property <color> glyph-fg: #d4d7dd;
+    out property <color> ctrl-icon: #c8cbd2;
+    out property <color> close-hover-bg: #3a2024;
+    out property <color> close-hover-fg: #e06c75;
+    out property <color> badge-bg: #202227;
+}
+
+export component DarkButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <length> font-size: 13px;
+    in property <length> h-pad: 12px;
+    callback clicked();
+
+    height: 26px;
+    min-width: label.preferred-width + root.h-pad * 2;
+    border-radius: 6px;
+    border-width: 1px;
+
+    background: !root.enabled ? Palette.bg-surface :
+        root.primary ? (ta.pressed ? Palette.primary-active : ta.has-hover ? Palette.primary-hover : Palette.primary-fill) :
+        root.danger ? (ta.pressed ? Palette.bg-active : ta.has-hover ? Palette.bg-hover : Palette.bg-surface) :
+        (ta.pressed ? Palette.bg-active : ta.has-hover ? Palette.bg-hover : Palette.bg-surface);
+
+    border-color: !root.enabled ? Palette.border :
+        root.primary ? root.background :
+        root.danger ? (ta.has-hover || ta.pressed ? Palette.status-err : Palette.border-control) :
+        (ta.pressed ? Palette.text-secondary : ta.has-hover ? Palette.border-strong : Palette.border-control);
+
+    label := Text {
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: root.primary ? 600 : 400;
+        color: !root.enabled ? Palette.text-muted :
+            root.primary ? Palette.text-on-primary :
+            root.danger ? (ta.has-hover || ta.pressed ? Palette.status-err : Palette.text-secondary) :
+            (ta.pressed ? Palette.text-bright : Palette.text-primary);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SegmentedToggle2 inherits Rectangle {
+    in property <string> label-a;
+    in property <string> label-b;
+    in property <int> active-index: 0;
+    in property <length> seg-height: 26px;
+    callback changed(int);
+
+    height: root.seg-height;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Palette.border-control;
+    background: Palette.bg-track;
+
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 4px;
+            background: root.active-index == 0 ? Palette.bg-segment-active : (ta-a.has-hover ? Palette.bg-hover : transparent);
+            Text {
+                text: root.label-a;
+                font-size: 13px;
+                color: root.active-index == 0 ? Palette.text-bright : Palette.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            ta-a := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if (root.active-index != 0) {
+                        root.changed(0);
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 4px;
+            background: root.active-index == 1 ? Palette.bg-segment-active : (ta-b.has-hover ? Palette.bg-hover : transparent);
+            Text {
+                text: root.label-b;
+                font-size: 13px;
+                color: root.active-index == 1 ? Palette.text-bright : Palette.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            ta-b := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if (root.active-index != 1) {
+                        root.changed(1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component DarkCheck inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked: false;
+    callback toggled(bool);
+
+    height: 22px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+
+        Rectangle {
+            width: 15px;
+            height: 15px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 3px;
+            border-width: 1px;
+            border-color: ta.has-hover ? Palette.border-strong : Palette.border-control;
+            background: ta.has-hover ? Palette.bg-hover : Palette.bg-surface;
+
+            if root.checked : Path {
+                width: 11px;
+                height: 11px;
+                x: 2px;
+                y: 2px;
+                commands: "M 1.5 5.5 L 4.3 8.5 L 9.5 2.3";
+                stroke: Palette.text-primary;
+                stroke-width: 1.6px;
+                fill: transparent;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 11;
+                viewbox-height: 11;
+            }
+        }
+
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: Palette.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+export component DarkComboButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> open: false;
+    callback clicked();
+
+    height: 26px;
+    border-radius: 6px;
+    border-width: 1px;
+    background: root.open || ta.has-hover ? Palette.bg-hover : Palette.bg-surface;
+    border-color: root.open || ta.has-hover ? Palette.border-strong : Palette.border-control;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            font-size: 13px;
+            color: Palette.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Path {
+            width: 10px;
+            height: 6px;
+            y: (parent.height - self.height) / 2;
+            commands: "M 1 1 L 5 5 L 9 1";
+            stroke: Palette.text-secondary;
+            stroke-width: 1.2px;
+            fill: transparent;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 10;
+            viewbox-height: 6;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ThinProgressBar inherits Rectangle {
+    in property <float> progress: 0.0;
+
+    height: 4px;
+    border-radius: 2px;
+    border-width: 1px;
+    border-color: Palette.border-control;
+    background: Palette.bg-surface;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: parent.width * Math.max(0.0, Math.min(1.0, root.progress));
+        border-radius: 2px;
+        background: Palette.accent;
+    }
+}
+
+export component Separator inherits Rectangle {
+    height: 1px;
+    background: Palette.border;
+}
+
+export component BrandGlyph inherits Rectangle {
+    width: 16px;
+    height: 16px;
+    background: transparent;
+
+    Path {
+        width: 16px;
+        height: 16px;
+        commands: "M 1.5 8 L 8 1.5 L 8 14.5 Z";
+        fill: Palette.glyph-fg;
+        stroke: transparent;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 16;
+        viewbox-height: 16;
+    }
+    Path {
+        width: 16px;
+        height: 16px;
+        commands: "M 8 1.5 L 14.5 8 L 8 14.5";
+        fill: transparent;
+        stroke: Palette.glyph-fg;
+        stroke-width: 1.4px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 16;
+        viewbox-height: 16;
+    }
+}
+
+export component OverlayPreviewBadge inherits Rectangle {
+    in property <int> mode: 0; // 0 = droplet, 1 = bar
+
+    width: root.mode == 0 ? 58px : 78px;
+    height: 22px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Palette.border-control;
+    background: Palette.badge-bg;
+
+    // Droplet mini preview
+    if root.mode == 0 : Rectangle {
+        background: transparent;
+        Rectangle {
+            x: 10.5px;
+            y: 9px;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: Palette.glyph-fg;
+        }
+        Path {
+            x: 10px;
+            y: 5px;
+            width: 8px;
+            height: 7px;
+            commands: "M 4 0.5 L 7.2 6.5 L 0.8 6.5 Z";
+            fill: Palette.glyph-fg;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 8;
+            viewbox-height: 7;
+        }
+        Rectangle { x: 25px; y: 9px; width: 4px; height: 4px; border-radius: 2px; background: Palette.glyph-fg; }
+        Rectangle { x: 31.5px; y: 9px; width: 4px; height: 4px; border-radius: 2px; background: #7b7f8a; }
+        Rectangle { x: 38px; y: 9px; width: 4px; height: 4px; border-radius: 2px; background: #4d515b; }
+    }
+
+    // Bar mini preview
+    if root.mode == 1 : Rectangle {
+        background: transparent;
+        Rectangle { x: 1px; y: 3px; width: 2px; height: 16px; background: Palette.glyph-fg; }
+        Rectangle { x: 8px; y: 9px; width: 4px; height: 4px; border-radius: 2px; background: Palette.glyph-fg; }
+        Rectangle { x: 16px; y: 8.5px; width: 1.5px; height: 5px; border-radius: 0.75px; background: #9ea3ae; }
+        Rectangle { x: 19.5px; y: 6.5px; width: 1.5px; height: 9px; border-radius: 0.75px; background: #9ea3ae; }
+        Rectangle { x: 23px; y: 7.5px; width: 1.5px; height: 7px; border-radius: 0.75px; background: #9ea3ae; }
+        Rectangle { x: 26.5px; y: 9px; width: 1.5px; height: 4px; border-radius: 0.75px; background: #9ea3ae; }
+        Rectangle { x: 35px; y: 10px; width: 20px; height: 2px; border-radius: 1px; background: #7b7f8a; }
+        Rectangle { x: 61px; y: 6.5px; width: 12px; height: 9px; border-radius: 2px; border-width: 1px; border-color: Palette.border-strong; background: transparent; }
+    }
+}

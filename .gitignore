@@ -1,0 +1,10 @@
+/target
+*.part
+*.tmp
+*.tzf
+*.onnx
+*.tpar
+tinylid.bin
+*.gz
+.DS_Store
+Thumbs.db
