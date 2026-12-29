@@ -6,6 +6,10 @@
 
 [English version](README.md)
 
+<p align="center">
+  <img src="assets/screenshots/main_window_ru.png" alt="TinySay — главное окно" width="480">
+</p>
+
 ## Возможности
 
 - **Минимальное потребление ресурсов в простое:** ~**57 МБ** Private RAM в трее (`--autostart`) / ~**59 МБ** с открытым окном, **0 МБ GPU**, **0% CPU**. Рендеринг идёт через Slint `renderer-software` + кастомный Win32 `UpdateLayeredWindow` (`ULW_ALPHA`) — без `wgpu`/DX12/OpenGL, с чистой прозрачностью скруглённых углов.
@@ -16,8 +20,23 @@
 - **Переключаемый прозрачный оверлей** поверх окон снизу по центру без перехвата фокуса и кликов:
   - **Капелька**: компактная пульсирующая капля по RMS микрофона, янтарная анимация при обработке, зелёная/красная вспышка.
   - **Полоса**: капсула со статусом, мини-волнами громкости, живым текстом и бейджем языка.
+
+| Капелька (`64×64`) | Полоса (`432×48`) |
+| :---: | :---: |
+| <img src="assets/screenshots/overlay_droplet_ru.png" alt="Оверлей Капелька" width="380"> | <img src="assets/screenshots/overlay_bar_ru.png" alt="Оверлей Полоса" width="410"> |
+
+<sub>Превью оверлеев отрендерены точно по геометрии и палитре <code>ui/overlay.slint</code>.</sub>
+
 - **Автовставка (`Ctrl+V`)** с возвратом прежнего буфера обмена через ~220 мс и опциональные **автоабзацы (`TinyPar`)**.
 - **Нативный трей** («Открыть», «Диктовать» / «Остановить», «Выход»), автозагрузка (`--autostart` через реестр), интерфейс **RU | EN** и поддержка Per-Monitor DPI.
+
+## Ресурсы в простое
+
+Замеры на одной машине (Windows 11 build 26300, 8 ядер, 15.75 GB RAM) — нативный release-билд Rust + software Slint против Electron-клиента в простое:
+
+<p align="center">
+  <img src="assets/screenshots/compare_ru.png" alt="TinySay v0.1.0 vs Wispr Flow 1.6.1959" width="760">
+</p>
 
 ## Сборка (Windows)
 

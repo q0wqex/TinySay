@@ -6,6 +6,10 @@ Minimalist offline voice dictation for **Windows**, written in Rust + [Slint](ht
 
 [Русская версия](README.ru.md)
 
+<p align="center">
+  <img src="assets/screenshots/main_window_en.png" alt="TinySay main window" width="480">
+</p>
+
 ## Features
 
 - **Ultra-low footprint in idle:** ~**57 MB** Private RAM in tray (`--autostart`) / ~**59 MB** with main window open, **0 MB GPU**, **0% CPU**. Uses Slint `renderer-software` with a custom Win32 `UpdateLayeredWindow` (`ULW_ALPHA`) host — zero `wgpu`/DX12/OpenGL overhead and crisp per-pixel rounded transparency.
@@ -16,8 +20,23 @@ Minimalist offline voice dictation for **Windows**, written in Rust + [Slint](ht
 - **Switchable transparent overlay** (always-on-top, bottom-center, click-through, non-activating):
   - **Droplet**: compact pulsing RMS droplet with amber processing animation and green/red flashes.
   - **Bar**: compact pill with status dot, RMS mini-waveform, live preview text, and language badge.
+
+| Droplet (`64×64`) | Bar (`432×48`) |
+| :---: | :---: |
+| <img src="assets/screenshots/overlay_droplet_en.png" alt="Droplet overlay modes" width="380"> | <img src="assets/screenshots/overlay_bar_en.png" alt="Bar overlay modes" width="410"> |
+
+<sub>Overlay previews rendered directly from <code>ui/overlay.slint</code> geometry and palette.</sub>
+
 - **Clipboard auto-paste** (`Ctrl+V` with previous clipboard restore after ~220 ms) and optional **auto-paragraphs (`TinyPar`)**.
 - **Native system tray** (`Open`, `Dictate` / `Stop`, `Quit`), `--autostart` registry support, **RU / EN** UI, and per-monitor DPI scaling.
+
+## Idle Footprint
+
+Measured on the same machine (Windows 11 build 26300, 8 cores, 15.75 GB RAM) — native Rust + software Slint release build vs an Electron dictation client in idle:
+
+<p align="center">
+  <img src="assets/screenshots/compare_en.png" alt="TinySay v0.1.0 vs Wispr Flow 1.6.1959 idle footprint" width="760">
+</p>
 
 ## Build (Windows)
 
