@@ -38,6 +38,19 @@
   <img src="assets/screenshots/compare_ru.png" alt="TinySay v0.1.0 vs Wispr Flow 1.6.1959" width="760">
 </p>
 
+## Установка (Windows)
+
+Скачайте последний релиз в [GitHub Releases](https://github.com/q0wqex/TinySay/releases):
+
+- **Установщик (рекомендуется):** `tinysay-setup-windows-x86_64.exe` — ставит для текущего пользователя в `%LOCALAPPDATA%\Programs\TinySay` (без прав админа), создаёт ярлык в меню «Пуск», опционально добавляет ярлык на рабочий стол и автозапуск, и нормально удаляется через **Параметры → Приложения** (снимает ключ автозапуска и спрашивает, удалять ли модели и настройки).
+- **Portable:** `tinysay-portable-windows-x86_64.exe` — автономный `.exe`, который хранит модели (`data\models`) и настройки (`data\config.json`) прямо рядом с собой. Portable-режим также можно включить для переименованного `tinysay.exe`, положив рядом пустой файл `portable` или `portable.txt`.
+
+В обычном (установленном) режиме скачанные модели хранятся в `%LOCALAPPDATA%\tinysay\TinySay\data\models`, настройки — в `%APPDATA%\tinysay\TinySay\config\config.json`.
+
+### Удаление (portable)
+
+Закройте TinySay через трей, выключите автозапуск (если включали) и просто удалите portable `.exe` вместе с папкой `data` рядом с ним.
+
 ## Сборка (Windows)
 
 ```powershell
@@ -45,7 +58,13 @@ cargo test
 cargo build --release
 ```
 
-Готовые бинарники Windows автоматически собираются и публикуются через GitHub Actions при пуше тега `v*` (`tinysay-windows-x86_64.exe`).
+Сборка установщика локально (нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\tinysay.iss"
+```
+
+Готовые сборки Windows (установщик `tinysay-setup-windows-x86_64.exe` и portable `tinysay-portable-windows-x86_64.exe`) автоматически собираются и публикуются через GitHub Actions при пуше тега `v*`.
 
 ## Архитектура
 

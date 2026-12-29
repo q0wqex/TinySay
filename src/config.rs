@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -127,7 +127,30 @@ impl Default for AppConfig {
     }
 }
 
+fn portable_dir_for_exe(exe_path: &Path) -> Option<PathBuf> {
+    let dir = exe_path.parent()?;
+    let name_has_portable = exe_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase().contains("portable"))
+        .unwrap_or(false);
+    let marker_exists = dir.join("portable").exists() || dir.join("portable.txt").exists();
+    if name_has_portable || marker_exists {
+        Some(dir.join("data"))
+    } else {
+        None
+    }
+}
+
+pub fn portable_data_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    portable_dir_for_exe(&exe)
+}
+
 pub fn app_data_dir() -> PathBuf {
+    if let Some(dir) = portable_data_dir() {
+        return dir;
+    }
     if let Some(proj) = ProjectDirs::from("org", "tinysay", "TinySay") {
         proj.data_local_dir().to_path_buf()
     } else {
@@ -142,6 +165,9 @@ pub fn models_dir() -> PathBuf {
 }
 
 pub fn config_path() -> PathBuf {
+    if let Some(dir) = portable_data_dir() {
+        return dir.join("config.json");
+    }
     if let Some(proj) = ProjectDirs::from("org", "tinysay", "TinySay") {
         proj.config_dir().join("config.json")
     } else {
@@ -197,5 +223,29 @@ mod tests {
     fn autostart_command_quotes_path_with_spaces() {
         let cmd = format_autostart_command(r"C:\Program Files\TinySay\tinysay.exe");
         assert_eq!(cmd, r#""C:\Program Files\TinySay\tinysay.exe" --autostart"#);
+    }
+
+    #[test]
+    fn portable_mode_activates_for_portable_exe_name() {
+        let dir = std::env::temp_dir().join("tinysay-portable-name-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let exe = dir.join("tinysay-portable-windows-x86_64.exe");
+        assert_eq!(
+            super::portable_dir_for_exe(&exe),
+            Some(dir.join("data"))
+        );
+    }
+
+    #[test]
+    fn portable_mode_activates_for_marker_file() {
+        let dir = std::env::temp_dir().join("tinysay-portable-marker-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let exe = dir.join("tinysay.exe");
+        assert_eq!(super::portable_dir_for_exe(&exe), None);
+
+        std::fs::write(dir.join("portable.txt"), b"").expect("write marker");
+        assert_eq!(super::portable_dir_for_exe(&exe), Some(dir.join("data")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

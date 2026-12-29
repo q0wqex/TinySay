@@ -38,6 +38,19 @@ Measured on the same machine (Windows 11 build 26300, 8 cores, 15.75 GB RAM) —
   <img src="assets/screenshots/compare_en.png" alt="TinySay v0.1.0 vs Wispr Flow 1.6.1959 idle footprint" width="760">
 </p>
 
+## Install (Windows)
+
+Download the latest release from [GitHub Releases](https://github.com/q0wqex/TinySay/releases):
+
+- **Installer (recommended):** `tinysay-setup-windows-x86_64.exe` — installs per-user into `%LOCALAPPDATA%\Programs\TinySay` (no admin rights required), adds a Start Menu shortcut, optionally sets up a Desktop shortcut and autostart, and uninstalls cleanly from **Settings → Apps** (removing the autostart entry and optionally deleting downloaded models and settings).
+- **Portable:** `tinysay-portable-windows-x86_64.exe` — standalone executable that stores models (`data\models`) and settings (`data\config.json`) right next to itself. You can also force portable mode for a renamed `tinysay.exe` by placing an empty `portable` or `portable.txt` file next to it.
+
+In standard (installed) mode, downloaded models are stored in `%LOCALAPPDATA%\tinysay\TinySay\data\models` and settings in `%APPDATA%\tinysay\TinySay\config\config.json`.
+
+### Uninstall (portable)
+
+Exit TinySay from the tray, disable autostart if enabled, and delete the portable `.exe` along with the `data` folder next to it.
+
 ## Build (Windows)
 
 ```powershell
@@ -45,7 +58,13 @@ cargo test
 cargo build --release
 ```
 
-Prebuilt Windows binaries are published automatically via GitHub Actions on `v*` tags (`tinysay-windows-x86_64.exe`).
+To build the Inno Setup installer locally (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\tinysay.iss"
+```
+
+Prebuilt Windows binaries (both the installer `tinysay-setup-windows-x86_64.exe` and portable `tinysay-portable-windows-x86_64.exe`) are published automatically via GitHub Actions on `v*` tags.
 
 ## Architecture
 
